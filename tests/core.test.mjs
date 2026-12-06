@@ -61,8 +61,8 @@ test("Local translator respects validation, channel formatting, tone levels, and
   });
   assert.equal(res.flaggedUnsafe, false);
   assert.ok(res.translatedText.startsWith("Subjek:"), res.translatedText);
-  assert.ok(!res.translatedText.includes("—"), "Em dash found in translatedText");
-  assert.ok(!res.hrSafetyNote.includes("—"), "Em dash found in hrSafetyNote");
-  assert.ok(!res.strategyNote.includes("—"), "Em dash found in strategyNote");
+  assert.ok(!res.translatedText.includes("\u2014"), "Em dash found in translatedText");
+  assert.ok(!res.hrSafetyNote.includes("\u2014"), "Em dash found in hrSafetyNote");
+  assert.ok(!res.strategyNote.includes("\u2014"), "Em dash found in strategyNote");
   assert.ok(res.hrSafetyScore >= 85 && res.hrSafetyScore <= 100);
 });

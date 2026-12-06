@@ -1,12 +1,13 @@
-import {
+import type {
   Channel,
   Language,
-  MAX_INPUT_CHARS,
-  MIN_INPUT_CHARS,
   TargetRole,
   ToneLevel,
   TranslateRequest,
 } from "./types";
+
+const MIN_INPUT_CHARS = 5;
+const MAX_INPUT_CHARS = 1500;
 
 export interface TranslationOutput {
   translatedText: string;

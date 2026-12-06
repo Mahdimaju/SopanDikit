@@ -6,15 +6,48 @@ import { DAILY_GUEST_LIMIT, ToneLevel, WORK_PRESETS, WorkPreset } from "@/lib/ty
 import { Footer } from "./Footer";
 import { ParallaxSections } from "./ParallaxSections";
 import { TopBar } from "./TopBar";
-import { Workbench, WorkbenchPresetPayload } from "./Workbench";
+import { Workbench, WorkbenchFormState } from "./Workbench";
+
+function getInitialFormState(presetId: string | null): WorkbenchFormState {
+  if (presetId) {
+    const found = WORK_PRESETS.find((p) => p.id === presetId);
+    if (found) {
+      return {
+        inputText: found.sampleInput,
+        targetRole: found.targetRole,
+        channel: found.channel,
+        toneLevel: found.toneLevel,
+        language: found.language,
+      };
+    }
+  }
+  return {
+    inputText: "",
+    targetRole: "REKAN",
+    channel: "WHATSAPP",
+    toneLevel: 2,
+    language: "ID",
+  };
+}
 
 export function HomeExperience() {
   const searchParams = useSearchParams();
+  const presetId = searchParams.get("preset");
+
   const [remainingQuota, setRemainingQuota] = useState<number | null>(null);
   const [quotaLimit, setQuotaLimit] = useState<number>(DAILY_GUEST_LIMIT);
-  const [externalPayload, setExternalPayload] = useState<WorkbenchPresetPayload | null>(null);
+  const [form, setForm] = useState<WorkbenchFormState>(() => getInitialFormState(presetId));
+  const [focusRequestCount, setFocusRequestCount] = useState(0);
 
-  // Fetch initial guest quota once
+  // Sync URL ?preset=<id> changes across client-side transitions without setState in effect
+  const [lastPresetId, setLastPresetId] = useState<string | null>(presetId);
+  if (presetId !== lastPresetId) {
+    setLastPresetId(presetId);
+    if (presetId) {
+      setForm(getInitialFormState(presetId));
+    }
+  }
+
   useEffect(() => {
     let active = true;
     fetch("/api/quota", { cache: "no-store" })
@@ -31,26 +64,13 @@ export function HomeExperience() {
     };
   }, []);
 
-  // Support deep linking from /presets via /?preset=<id>
-  useEffect(() => {
-    const presetId = searchParams.get("preset");
-    if (!presetId) return;
-    const found = WORK_PRESETS.find((p) => p.id === presetId);
-    if (!found) return;
-    setExternalPayload({
-      inputText: found.sampleInput,
-      targetRole: found.targetRole,
-      channel: found.channel,
-      toneLevel: found.toneLevel,
-      language: found.language,
-      autoTranslate: false,
-      nonce: Date.now(),
-    });
-  }, [searchParams]);
-
   const handleQuotaChange = useCallback((remaining: number, limit: number) => {
     setRemainingQuota(remaining);
     setQuotaLimit(limit);
+  }, []);
+
+  const handleFormChange = useCallback((patch: Partial<WorkbenchFormState>) => {
+    setForm((prev) => ({ ...prev, ...patch }));
   }, []);
 
   const scrollToWorkspace = () => {
@@ -59,23 +79,20 @@ export function HomeExperience() {
   };
 
   const handleSelectLevel = (level: ToneLevel) => {
-    setExternalPayload({
-      toneLevel: level,
-      nonce: Date.now(),
-    });
+    setForm((prev) => ({ ...prev, toneLevel: level }));
+    setFocusRequestCount((n) => n + 1);
     scrollToWorkspace();
   };
 
   const handleSelectPreset = (preset: WorkPreset) => {
-    setExternalPayload({
+    setForm({
       inputText: preset.sampleInput,
       targetRole: preset.targetRole,
       channel: preset.channel,
       toneLevel: preset.toneLevel,
       language: preset.language,
-      autoTranslate: false,
-      nonce: Date.now(),
     });
+    setFocusRequestCount((n) => n + 1);
     scrollToWorkspace();
   };
 
@@ -83,7 +100,12 @@ export function HomeExperience() {
     <div className="flex min-h-screen flex-col">
       <TopBar remainingQuota={remainingQuota} quotaLimit={quotaLimit} />
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
-        <Workbench externalPayload={externalPayload} onQuotaChange={handleQuotaChange} />
+        <Workbench
+          form={form}
+          onFormChange={handleFormChange}
+          focusRequestCount={focusRequestCount}
+          onQuotaChange={handleQuotaChange}
+        />
         <ParallaxSections
           onSelectLevel={handleSelectLevel}
           onSelectPreset={handleSelectPreset}

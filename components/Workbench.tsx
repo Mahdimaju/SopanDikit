@@ -28,18 +28,18 @@ import {
 } from "./Icons";
 import { ShareCardModal } from "./ShareCardModal";
 
-export interface WorkbenchPresetPayload {
-  inputText?: string;
-  targetRole?: TargetRole;
-  channel?: Channel;
-  toneLevel?: ToneLevel;
-  language?: Language;
-  autoTranslate?: boolean;
-  nonce: number;
+export interface WorkbenchFormState {
+  inputText: string;
+  targetRole: TargetRole;
+  channel: Channel;
+  toneLevel: ToneLevel;
+  language: Language;
 }
 
 interface WorkbenchProps {
-  externalPayload: WorkbenchPresetPayload | null;
+  form: WorkbenchFormState;
+  onFormChange: (patch: Partial<WorkbenchFormState>) => void;
+  focusRequestCount: number;
   onQuotaChange: (remaining: number, limit: number) => void;
 }
 
@@ -51,12 +51,13 @@ type ErrorState =
 
 const EXAMPLE_PRESET = WORK_PRESETS[0];
 
-export function Workbench({ externalPayload, onQuotaChange }: WorkbenchProps) {
-  const [inputText, setInputText] = useState("");
-  const [targetRole, setTargetRole] = useState<TargetRole>("REKAN");
-  const [channel, setChannel] = useState<Channel>("WHATSAPP");
-  const [toneLevel, setToneLevel] = useState<ToneLevel>(2);
-  const [language, setLanguage] = useState<Language>("ID");
+export function Workbench({
+  form,
+  onFormChange,
+  focusRequestCount,
+  onQuotaChange,
+}: WorkbenchProps) {
+  const { inputText, targetRole, channel, toneLevel, language } = form;
 
   const [wpmBurst, setWpmBurst] = useState(0);
   const keystrokeTimesRef = useRef<number[]>([]);
@@ -201,29 +202,12 @@ export function Workbench({ externalPayload, onQuotaChange }: WorkbenchProps) {
     [inputText, targetRole, channel, toneLevel, language, onQuotaChange]
   );
 
-  // Sync external preset or parallax-band selection into workbench
+  // Focus textarea when user loads a preset or level from below the fold
   useEffect(() => {
-    if (!externalPayload) return;
-    if (externalPayload.inputText !== undefined) setInputText(externalPayload.inputText);
-    if (externalPayload.targetRole) setTargetRole(externalPayload.targetRole);
-    if (externalPayload.channel) setChannel(externalPayload.channel);
-    if (externalPayload.toneLevel) setToneLevel(externalPayload.toneLevel);
-    if (externalPayload.language) setLanguage(externalPayload.language);
-    setErrorState({ kind: "none" });
-
-    if (externalPayload.autoTranslate && externalPayload.inputText) {
-      runTranslate({
-        inputText: externalPayload.inputText,
-        targetRole: externalPayload.targetRole ?? targetRole,
-        channel: externalPayload.channel ?? channel,
-        toneLevel: externalPayload.toneLevel ?? toneLevel,
-        language: externalPayload.language ?? language,
-      });
-    } else {
+    if (focusRequestCount > 0) {
       textareaRef.current?.focus();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [externalPayload?.nonce]);
+  }, [focusRequestCount]);
 
   // Escape handler for Quota Modal
   useEffect(() => {
@@ -237,7 +221,7 @@ export function Workbench({ externalPayload, onQuotaChange }: WorkbenchProps) {
   }, [quotaModal.open]);
 
   const handleInputChange = (nextValue: string) => {
-    setInputText(nextValue);
+    onFormChange({ inputText: nextValue });
     if (errorState.kind === "validation" && nextValue.trim().length >= MIN_INPUT_CHARS) {
       setErrorState({ kind: "none" });
     }
@@ -271,11 +255,13 @@ export function Workbench({ externalPayload, onQuotaChange }: WorkbenchProps) {
   };
 
   const handleTryExample = () => {
-    setInputText(EXAMPLE_PRESET.sampleInput);
-    setTargetRole(EXAMPLE_PRESET.targetRole);
-    setChannel(EXAMPLE_PRESET.channel);
-    setToneLevel(EXAMPLE_PRESET.toneLevel);
-    setLanguage(EXAMPLE_PRESET.language);
+    onFormChange({
+      inputText: EXAMPLE_PRESET.sampleInput,
+      targetRole: EXAMPLE_PRESET.targetRole,
+      channel: EXAMPLE_PRESET.channel,
+      toneLevel: EXAMPLE_PRESET.toneLevel,
+      language: EXAMPLE_PRESET.language,
+    });
     runTranslate({
       inputText: EXAMPLE_PRESET.sampleInput,
       targetRole: EXAMPLE_PRESET.targetRole,
@@ -322,7 +308,7 @@ export function Workbench({ externalPayload, onQuotaChange }: WorkbenchProps) {
         )}
       </div>
 
-      {/* ZONA WRATH (Left / Top — Dark Charcoal) */}
+      {/* ZONA WRATH (Left / Top: Dark Charcoal) */}
       <div className="zone-wrath flex flex-col justify-between bg-[#0C0C0E] px-5 py-6 text-[#F4F4F5] sm:px-8 lg:px-10 lg:py-8">
         <div className="flex flex-1 flex-col">
           {/* Heading + Live 20-Segment Equalizer Rage Meter */}
@@ -379,7 +365,7 @@ export function Workbench({ externalPayload, onQuotaChange }: WorkbenchProps) {
                   <button
                     type="button"
                     onClick={() => {
-                      setInputText("");
+                      onFormChange({ inputText: "" });
                       setWpmBurst(0);
                       setErrorState({ kind: "none" });
                       textareaRef.current?.focus();
@@ -456,7 +442,7 @@ export function Workbench({ externalPayload, onQuotaChange }: WorkbenchProps) {
                     <button
                       key={role.id}
                       type="button"
-                      onClick={() => setTargetRole(role.id)}
+                      onClick={() => onFormChange({ targetRole: role.id })}
                       aria-pressed={active}
                       className={`min-h-[44px] shrink-0 rounded-md border px-3.5 text-[13px] font-semibold transition-colors ${
                         active
@@ -491,7 +477,7 @@ export function Workbench({ externalPayload, onQuotaChange }: WorkbenchProps) {
                       <button
                         key={ch.id}
                         type="button"
-                        onClick={() => setChannel(ch.id)}
+                        onClick={() => onFormChange({ channel: ch.id })}
                         aria-pressed={active}
                         className={`min-h-[44px] shrink-0 rounded-md border px-3.5 text-[13px] font-semibold transition-colors ${
                           active
@@ -520,7 +506,7 @@ export function Workbench({ externalPayload, onQuotaChange }: WorkbenchProps) {
                       <button
                         key={lang}
                         type="button"
-                        onClick={() => setLanguage(lang)}
+                        onClick={() => onFormChange({ language: lang })}
                         aria-pressed={active}
                         className={`min-h-[44px] min-w-[48px] rounded-md border px-3 font-mono text-[12px] font-bold transition-colors ${
                           active
@@ -557,7 +543,7 @@ export function Workbench({ externalPayload, onQuotaChange }: WorkbenchProps) {
                 max={4}
                 step={1}
                 value={toneLevel}
-                onChange={(e) => setToneLevel(Number(e.target.value) as ToneLevel)}
+                onChange={(e) => onFormChange({ toneLevel: Number(e.target.value) as ToneLevel })}
                 aria-valuetext={`Level ${activeTone.level}: ${activeTone.name}`}
                 className="sd-range mt-2"
               />
@@ -570,7 +556,7 @@ export function Workbench({ externalPayload, onQuotaChange }: WorkbenchProps) {
                     <button
                       key={t.level}
                       type="button"
-                      onClick={() => setToneLevel(t.level)}
+                      onClick={() => onFormChange({ toneLevel: t.level })}
                       aria-pressed={active}
                       className={`min-h-[44px] rounded-md border px-2 text-left text-[12px] font-medium transition-colors ${
                         active
@@ -624,7 +610,7 @@ export function Workbench({ externalPayload, onQuotaChange }: WorkbenchProps) {
         </div>
       </div>
 
-      {/* ZONA CORPORATE (Right / Bottom — Swiss Paper) */}
+      {/* ZONA CORPORATE (Right / Bottom: Swiss Paper) */}
       <section
         ref={outputPanelRef}
         id="corporate-panel"
@@ -762,7 +748,7 @@ export function Workbench({ externalPayload, onQuotaChange }: WorkbenchProps) {
                   </p>
                 </div>
 
-                {/* Strategy Note Box — Swiss hairline structural card */}
+                {/* Strategy Note Box: Swiss hairline structural card */}
                 <div className="rounded-md border border-zinc-200 bg-white p-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#52525B]">
@@ -851,7 +837,7 @@ export function Workbench({ externalPayload, onQuotaChange }: WorkbenchProps) {
                     type="button"
                     disabled={isLoading}
                     onClick={() => {
-                      setToneLevel(t.level);
+                      onFormChange({ toneLevel: t.level });
                       runTranslate({ toneLevel: t.level });
                     }}
                     className={`min-h-[44px] rounded-md border px-2.5 text-[12px] font-semibold transition-colors ${
