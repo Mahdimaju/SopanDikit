@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { DAILY_GUEST_LIMIT, ToneLevel, WORK_PRESETS, WorkPreset } from "@/lib/types";
 import { Footer } from "./Footer";
@@ -8,45 +8,38 @@ import { ParallaxSections } from "./ParallaxSections";
 import { TopBar } from "./TopBar";
 import { Workbench, WorkbenchFormState } from "./Workbench";
 
-function getInitialFormState(presetId: string | null): WorkbenchFormState {
-  if (presetId) {
+const DEFAULT_FORM: WorkbenchFormState = {
+  inputText: "",
+  targetRole: "REKAN",
+  channel: "WHATSAPP",
+  toneLevel: 2,
+  language: "ID",
+};
+
+function PresetQueryBridge({ onPresetFound }: { onPresetFound: (preset: WorkPreset) => void }) {
+  const searchParams = useSearchParams();
+  const presetId = searchParams.get("preset");
+  const lastAppliedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!presetId || presetId === lastAppliedRef.current) return;
     const found = WORK_PRESETS.find((p) => p.id === presetId);
-    if (found) {
-      return {
-        inputText: found.sampleInput,
-        targetRole: found.targetRole,
-        channel: found.channel,
-        toneLevel: found.toneLevel,
-        language: found.language,
-      };
-    }
-  }
-  return {
-    inputText: "",
-    targetRole: "REKAN",
-    channel: "WHATSAPP",
-    toneLevel: 2,
-    language: "ID",
-  };
+    if (!found) return;
+    lastAppliedRef.current = presetId;
+    const raf = window.requestAnimationFrame(() => {
+      onPresetFound(found);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [presetId, onPresetFound]);
+
+  return null;
 }
 
 export function HomeExperience() {
-  const searchParams = useSearchParams();
-  const presetId = searchParams.get("preset");
-
   const [remainingQuota, setRemainingQuota] = useState<number | null>(null);
   const [quotaLimit, setQuotaLimit] = useState<number>(DAILY_GUEST_LIMIT);
-  const [form, setForm] = useState<WorkbenchFormState>(() => getInitialFormState(presetId));
+  const [form, setForm] = useState<WorkbenchFormState>(DEFAULT_FORM);
   const [focusRequestCount, setFocusRequestCount] = useState(0);
-
-  // Sync URL ?preset=<id> changes across client-side transitions without setState in effect
-  const [lastPresetId, setLastPresetId] = useState<string | null>(presetId);
-  if (presetId !== lastPresetId) {
-    setLastPresetId(presetId);
-    if (presetId) {
-      setForm(getInitialFormState(presetId));
-    }
-  }
 
   useEffect(() => {
     let active = true;
@@ -71,6 +64,17 @@ export function HomeExperience() {
 
   const handleFormChange = useCallback((patch: Partial<WorkbenchFormState>) => {
     setForm((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handlePresetFromUrl = useCallback((preset: WorkPreset) => {
+    setForm({
+      inputText: preset.sampleInput,
+      targetRole: preset.targetRole,
+      channel: preset.channel,
+      toneLevel: preset.toneLevel,
+      language: preset.language,
+    });
+    setFocusRequestCount((n) => n + 1);
   }, []);
 
   const scrollToWorkspace = () => {
@@ -98,6 +102,9 @@ export function HomeExperience() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <Suspense fallback={null}>
+        <PresetQueryBridge onPresetFound={handlePresetFromUrl} />
+      </Suspense>
       <TopBar remainingQuota={remainingQuota} quotaLimit={quotaLimit} />
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         <Workbench
